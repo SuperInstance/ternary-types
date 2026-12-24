@@ -1,10 +1,23 @@
 # Ternary Types
 
-A **ternary type** is a lightweight, dependency-free Rust enum representing the three balanced-ternary states: `Negative (−1)`, `Neutral (0)`, and `Positive (+1)`. This crate provides the foundational type used across the SuperInstance ecosystem, with optional `serde` serialization and comprehensive conversion traits.
+A **ternary type** is a lightweight Rust enum representing the three balanced-ternary states: `Negative (−1)`, `Neutral (0)`, and `Positive (+1)`. This crate provides the foundational type used across the SuperInstance ecosystem, with mod-3 arithmetic, small vector and matrix types, conversion traits, and optional `serde` serialization. It needs no dependencies by default and contains no `unsafe` code.
+
+```toml
+[dependencies]
+ternary-types = "0.3"
+```
+
+```rust
+use ternary_types::Ternary::{Negative, Neutral, Positive};
+
+assert_eq!(Positive * Negative, Negative);
+assert_eq!(Positive + Positive, Negative); // arithmetic is mod 3
+assert_eq!(-Neutral, Neutral);
+```
 
 ## Why It Matters
 
-Every ternary crate in SuperInstance needs a common type for trit values. Without a shared definition, each crate reimplements the enum, leading to incompatibilities and conversion boilerplate. `ternary-types` is that shared definition — a single, minimal crate that depends on nothing (not even `serde` by default). It provides the three-state enum, conversions to/from all common integer types, negation, display, and error handling. The `#[no_std]` support makes it usable in embedded contexts and WASM, and the optional `serde` feature allows wire serialization when needed. This crate is the type-theoretic foundation stone of the entire ternary stack.
+Every ternary crate in SuperInstance needs a common type for trit values. Without a shared definition, each crate reimplements the enum, leading to incompatibilities and conversion boilerplate. `ternary-types` is that shared definition — a single, small crate that depends on nothing (not even `serde` by default). It provides the three-state enum, conversions from the signed integer types, arithmetic, display, and error handling. It builds as `no_std` (with `alloc`) when default features are off, and the optional `serde` feature allows wire serialization when needed. This crate is the type-theoretic foundation stone of the entire ternary stack.
 
 ## How It Works
 
@@ -26,13 +39,25 @@ pub enum Ternary {
 | `Neutral` | `Ternary::Neutral` | `0` |
 | `Positive` | `Ternary::Positive` | `+1` |
 
+### Arithmetic
+
+`+`, `-`, `*` and unary `-` work in Z₃, the integers mod 3, written with the digits −1, 0, +1:
+
+| `+` | −1 | 0 | +1 |   | `×` | −1 | 0 | +1 |
+|-----|----|---|----|---|-----|----|---|----|
+| **−1** | +1 | −1 | 0 |   | **−1** | +1 | 0 | −1 |
+| **0** | −1 | 0 | +1 |   | **0** | 0 | 0 | 0 |
+| **+1** | 0 | +1 | −1 |   | **+1** | −1 | 0 | +1 |
+
+The tests check every value, pair and triple against integer arithmetic mod 3.
+
 ### Trait Implementations
 
 - **`From<Ternary>` for `i8`**: Infallible — every `Ternary` maps to exactly one `i8`.
-- **`TryFrom<i8>` for `Ternary`**: Fails for any value not in {−1, 0, 1}. Returns `TernaryError::InvalidConversion(value)`.
-- **`TryFrom<i16/i32/i64/isize>`**: Guards against overflow before narrowing to `i8`.
+- **`TryFrom<i8/i16/i32/i64/isize>` for `Ternary`**: Fails for any value not in {−1, 0, 1}, returning `TernaryError::InvalidValue(value)`.
+- **`Add`, `Sub`, `Mul`**: mod 3, as above.
 - **`Neg`**: `−Negative = Positive`, `−Positive = Negative`, `−Neutral = Neutral`.
-- **`Display`**: `"−1"`, `"0"`, `"+1"`.
+- **`Display`**: `"-1"`, `"0"`, `"+1"`.
 
 ### Derives
 
@@ -43,14 +68,33 @@ pub enum Ternary {
 Behind the `serde` feature flag:
 ```toml
 [dependencies]
-ternary-types = { version = "0.1", features = ["serde"] }
+ternary-types = { version = "0.3", features = ["serde"] }
 ```
 
-Serializes as the string representation: `"−1"`, `"0"`, `"+1"`. Or optionally as integers via custom serializers.
+`Ternary` serializes as its variant name: `"Negative"`, `"Neutral"`, `"Positive"`. (`Display` is what prints `-1`, `0`, `+1`.) Binary formats that number variants use 0, 1, 2 in that order. Tests pin both. `TritVector`, `TernaryMatrix` and `PackedTrits` do not implement serde.
+
+### Vectors, Matrices, Packing
+
+```rust
+use ternary_types::trits::{N, P, Z};
+use ternary_types::{PackedTrits, TernaryMatrix, TritVector};
+
+let v = TritVector::new(&[P, N, Z]);
+assert_eq!(v.dot(&v), N); // 1 + 1 + 0 = 2, which is -1 mod 3
+
+let m = TernaryMatrix::from_slice(1, 3, &[P, P, P]);
+assert_eq!(m.matvec(&v).as_slice(), &[Z]);
+
+// Up to 32 trits in one u64, 2 bits each
+let packed = PackedTrits::pack(v.as_slice()).unwrap();
+assert_eq!(packed.unpack(), v.as_slice());
+```
+
+Operations on two vectors need equal lengths and matrix products need compatible shapes; both panic otherwise. `set` returns `false` and changes nothing when the position is out of range.
 
 ### Complexity
 
-All operations are O(1). `Copy` makes passing trivially cheap (1 byte).
+Scalar operations are O(1). `Copy` makes passing trivially cheap (1 byte). Vector operations are O(n); matrix multiplication is the plain O(n³) method.
 
 ## Quick Start
 
@@ -90,7 +134,7 @@ fn main() {
 ```bash
 cargo build
 cargo test
-cargo build --features serde
+cargo test --all-features
 ```
 
 ## API
@@ -98,16 +142,23 @@ cargo build --features serde
 | Item | Kind | Description |
 |------|------|-------------|
 | `Ternary` | enum | `Negative`, `Neutral`, `Positive` |
-| `TernaryError` | enum | `InvalidConversion(i8)`, `Overflow(i64)` |
-| `From<Ternary>` for `i8` | trait impl | Infallible conversion |
-| `TryFrom<i8/i16/i32/i64/isize>` | trait impl | Fallible conversion |
-| `Neg` for `Ternary` | trait impl | Negation |
-| `Display` for `Ternary` | trait impl | `"-1"`, `"0"`, `"+1"` |
-| `serde::{Serialize, Deserialize}` | feature | Optional, behind `"serde"` flag |
+| `TernaryError` | enum | `InvalidValue(i64)` (non-exhaustive) |
+| `TernaryResult<T>` | alias | `Result<T, TernaryError>` |
+| `TritVector` | struct | Vector of trits: `dot`, `add`, `mul`, `negate`, `hamming_distance`, `pack` |
+| `TernaryMatrix` | struct | Row-major matrix: `matmul`, `matvec`, `transpose` |
+| `PackedTrits` | struct | Up to `TRITS_PER_U64` (32) trits in a `u64` |
+| `TritIterator`, `trits_to_bytes` | struct, fn | Bytes to trits and back |
+| `TernaryConvertible`, `f64_slice_to_trits`, `i8_slice_to_trits` | trait, fns | Lossy conversion: what cannot be classified becomes `Neutral` |
+| `trits`, `z3` | modules | Short names for the three variants |
+| `serde::{Serialize, Deserialize}` | feature | `Ternary` only, behind `"serde"` |
+
+A longer walk from a real problem to the "a-ha" moment is in [docs/TUTORIAL.md](docs/TUTORIAL.md).
+
+Minimum supported Rust version: see `rust-version` in `Cargo.toml`.
 
 ## Architecture Notes
 
-`ternary-types` defines the fundamental value domain of γ + η = C: `{−1, 0, +1} = {η, neutral, γ}`. Every other ternary crate depends on this definition. The type is deliberately minimal — no arithmetic, no collections, no algorithms — because those belong in separate crates. This separation ensures that the type definition is stable and universal. See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/main/ARCHITECTURE.md).
+`ternary-types` defines the fundamental value domain of γ + η = C: `{−1, 0, +1} = {η, neutral, γ}`. Every other ternary crate depends on this definition. The crate stays deliberately small — the trit, its arithmetic, and the containers every consumer needs — because algorithms belong in separate crates. This separation ensures that the type definition is stable and universal. See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/master/ARCHITECTURE.md).
 
 ## References
 
@@ -117,4 +168,4 @@ cargo build --features serde
 
 ## License
 
-MIT
+Licensed under either of [MIT](LICENSE) or [Apache-2.0](LICENSE-APACHE), at your option.

@@ -27,7 +27,7 @@ impl fmt::Display for Ternary {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Negative => write!(f, "-1"),
-            Self::Neutral  => write!(f, "0"),
+            Self::Neutral => write!(f, "0"),
             Self::Positive => write!(f, "+1"),
         }
     }
@@ -43,9 +43,9 @@ impl TryFrom<i8> for Ternary {
     fn try_from(value: i8) -> Result<Self, Self::Error> {
         match value {
             -1 => Ok(Self::Negative),
-            0  => Ok(Self::Neutral),
-            1  => Ok(Self::Positive),
-            _  => Err(TernaryError::InvalidConversion(value)),
+            0 => Ok(Self::Neutral),
+            1 => Ok(Self::Positive),
+            _ => Err(TernaryError::InvalidValue(i64::from(value))),
         }
     }
 }
@@ -58,14 +58,14 @@ impl From<Ternary> for i8 {
     fn from(value: Ternary) -> Self {
         match value {
             Ternary::Negative => -1,
-            Ternary::Neutral  => 0,
+            Ternary::Neutral => 0,
             Ternary::Positive => 1,
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// TryFrom<i32> / i64 / i16 / isize
+// TryFrom<i16> / i32 / i64 / isize
 // ---------------------------------------------------------------------------
 
 macro_rules! impl_try_from_int {
@@ -76,10 +76,10 @@ macro_rules! impl_try_from_int {
             fn try_from(value: $int) -> Result<Self, Self::Error> {
                 match value {
                     -1 => Ok(Ternary::Negative),
-                    0  => Ok(Ternary::Neutral),
-                    1  => Ok(Ternary::Positive),
-                    n if n < -1 => Err(TernaryError::Overflow(n as i64)),
-                    _           => Err(TernaryError::Overflow(value as i64)),
+                    0 => Ok(Ternary::Neutral),
+                    1 => Ok(Ternary::Positive),
+                    // Lossless: every source type here fits in an `i64`.
+                    _ => Err(TernaryError::InvalidValue(value as i64)),
                 }
             }
         }
@@ -101,7 +101,7 @@ impl core::ops::Neg for Ternary {
     fn neg(self) -> Self::Output {
         match self {
             Self::Negative => Self::Positive,
-            Self::Neutral  => Self::Neutral,
+            Self::Neutral => Self::Neutral,
             Self::Positive => Self::Negative,
         }
     }
@@ -124,15 +124,15 @@ impl core::ops::Add for Ternary {
     fn add(self, rhs: Self) -> Self {
         use Ternary::*;
         match (self, rhs) {
-            (Negative, Negative) => Positive,  // -1 + -1 = +1 (mod 3)
-            (Negative, Neutral)  => Negative,
+            (Negative, Negative) => Positive, // -1 + -1 = +1 (mod 3)
+            (Negative, Neutral) => Negative,
             (Negative, Positive) => Neutral,
-            (Neutral, Negative)  => Negative,
-            (Neutral, Neutral)   => Neutral,
-            (Neutral, Positive)  => Positive,
+            (Neutral, Negative) => Negative,
+            (Neutral, Neutral) => Neutral,
+            (Neutral, Positive) => Positive,
             (Positive, Negative) => Neutral,
-            (Positive, Neutral)  => Positive,
-            (Positive, Positive) => Negative,  // +1 + +1 = -1 (mod 3)
+            (Positive, Neutral) => Positive,
+            (Positive, Positive) => Negative, // +1 + +1 = -1 (mod 3)
         }
     }
 }
@@ -160,11 +160,11 @@ impl core::ops::Mul for Ternary {
         use Ternary::*;
         match (self, rhs) {
             (Negative, Negative) => Positive,
-            (Negative, Neutral)  => Neutral,
+            (Negative, Neutral) => Neutral,
             (Negative, Positive) => Negative,
-            (Neutral, _)         => Neutral,
+            (Neutral, _) => Neutral,
             (Positive, Negative) => Negative,
-            (Positive, Neutral)  => Neutral,
+            (Positive, Neutral) => Neutral,
             (Positive, Positive) => Positive,
         }
     }
@@ -175,22 +175,20 @@ impl core::ops::Mul for Ternary {
 // ---------------------------------------------------------------------------
 
 /// Errors that can occur when converting into a [`Ternary`].
+///
+/// Marked `#[non_exhaustive]`: new kinds of error may be added without a
+/// breaking release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TernaryError {
-    /// The source integer is outside the valid range after narrowing.
-    Overflow(i64),
-    /// The source integer was a valid `i8`-range value that simply isn't `-1`,
-    /// `0`, or `+1` (e.g. `42` or `-128`).
-    InvalidConversion(i8),
+    /// The source integer is not `-1`, `0`, or `+1`. Holds the rejected value.
+    InvalidValue(i64),
 }
 
 impl fmt::Display for TernaryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Overflow(v) => {
-                write!(f, "ternary overflow: {v} cannot be narrowed to -1/0/1")
-            }
-            Self::InvalidConversion(v) => {
+            Self::InvalidValue(v) => {
                 write!(f, "invalid ternary conversion: {v} is not -1, 0, or 1")
             }
         }
@@ -263,13 +261,18 @@ impl Ternary {
 
     /// Convert from an `i8`, panicking on invalid input.
     ///
-    /// Useful in const contexts where the value is guaranteed valid.
-    pub fn from_i8(v: i8) -> Self {
+    /// Useful in const contexts where the value is guaranteed valid. Use
+    /// [`Ternary::try_from`] for input you do not control.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `v` is not `-1`, `0`, or `1`.
+    pub const fn from_i8(v: i8) -> Self {
         match v {
             -1 => Self::Negative,
-            0  => Self::Neutral,
-            1  => Self::Positive,
-            _  => panic!("invalid trit value: {v}"),
+            0 => Self::Neutral,
+            1 => Self::Positive,
+            _ => panic!("invalid trit value"),
         }
     }
 
@@ -296,6 +299,7 @@ impl Ternary {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::{format, string::ToString, vec, vec::Vec};
     use Ternary::*;
 
     #[test]
@@ -303,7 +307,10 @@ mod tests {
         assert_eq!(Ternary::try_from(-1_i8), Ok(Negative));
         assert_eq!(Ternary::try_from(0_i8), Ok(Neutral));
         assert_eq!(Ternary::try_from(1_i8), Ok(Positive));
-        assert_eq!(Ternary::try_from(42_i8), Err(TernaryError::InvalidConversion(42)));
+        assert_eq!(
+            Ternary::try_from(42_i8),
+            Err(TernaryError::InvalidValue(42))
+        );
     }
 
     #[test]
@@ -379,16 +386,23 @@ mod tests {
         assert_eq!(Ternary::try_from(0i32), Ok(Neutral));
         assert_eq!(Ternary::try_from(-1i64), Ok(Negative));
         assert_eq!(Ternary::try_from(1i16), Ok(Positive));
-        assert_eq!(Ternary::try_from(999i32), Err(TernaryError::Overflow(999)));
-        assert_eq!(Ternary::try_from(-1000i64), Err(TernaryError::Overflow(-1000)));
+        assert_eq!(
+            Ternary::try_from(999i32),
+            Err(TernaryError::InvalidValue(999))
+        );
+        assert_eq!(
+            Ternary::try_from(-1000i64),
+            Err(TernaryError::InvalidValue(-1000))
+        );
     }
 
     #[test]
     fn error_display() {
-        let e = TernaryError::Overflow(999);
-        assert_eq!(e.to_string(), "ternary overflow: 999 cannot be narrowed to -1/0/1");
-        let e = TernaryError::InvalidConversion(42);
-        assert_eq!(e.to_string(), "invalid ternary conversion: 42 is not -1, 0, or 1");
+        let e = TernaryError::InvalidValue(42);
+        assert_eq!(
+            e.to_string(),
+            "invalid ternary conversion: 42 is not -1, 0, or 1"
+        );
     }
 
     #[test]
