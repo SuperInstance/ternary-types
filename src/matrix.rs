@@ -123,15 +123,13 @@ impl TernaryMatrix {
     /// Panics if `self.cols() != other.rows()`.
     pub fn matmul(&self, other: &TernaryMatrix) -> Self {
         assert_eq!(self.cols, other.rows, "incompatible matrix dimensions");
-        let mut result = TernaryMatrix::new(self.rows, other.cols);
-        for i in 0..self.rows {
-            for j in 0..other.cols {
-                let a_row = self.row(i).unwrap();
-                let b_col = other.col(j).unwrap();
-                result.set(i, j, a_row.dot(&b_col));
-            }
+        // Checked here, so that the product below cannot wrap.
+        Self::cells(self.rows, other.cols);
+        Self {
+            rows: self.rows,
+            cols: other.cols,
+            data: crate::planes::matmul(&self.data, &other.data, self.rows, self.cols, other.cols),
         }
-        result
     }
 
     /// Matrix-vector multiplication (mod 3).
@@ -141,12 +139,11 @@ impl TernaryMatrix {
     /// Panics if `self.cols() != vec.len()`.
     pub fn matvec(&self, vec: &TritVector) -> TritVector {
         assert_eq!(self.cols, vec.len(), "incompatible dimensions");
-        let mut result = Vec::with_capacity(self.rows);
-        for i in 0..self.rows {
-            let row = self.row(i).unwrap();
-            result.push(row.dot(vec));
-        }
-        TritVector::new(&result)
+        let dots = (0..self.rows).map(|r| {
+            let row = &self.data[r * self.cols..(r + 1) * self.cols];
+            crate::planes::dot(row, vec.as_slice())
+        });
+        TritVector::from(dots.collect::<Vec<_>>())
     }
 
     /// Transpose the matrix.
