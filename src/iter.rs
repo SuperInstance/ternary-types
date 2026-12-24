@@ -1,20 +1,34 @@
 //! Iterator utilities for trit sequences.
 
+use alloc::vec::Vec;
+
 use crate::Ternary;
 
-/// An iterator adapter that yields trits from a byte slice.
+/// An iterator that quantizes the bytes of a slice into trits.
 ///
 /// Each byte in the source is mapped:
 /// - bytes < 85 → Negative
 /// - bytes in [85, 170] → Neutral
 /// - bytes > 170 → Positive
+///
+/// ```
+/// use ternary_types::{trits_to_bytes, Ternary, TritIterator};
+///
+/// let bytes = trits_to_bytes([Ternary::Negative, Ternary::Positive]);
+/// assert_eq!(bytes, [0, 255]);
+/// assert_eq!(TritIterator::new(&bytes).next(), Some(Ternary::Negative));
+/// ```
+#[derive(Debug, Clone)]
 pub struct TritIterator<'a> {
     bytes: core::slice::Iter<'a, u8>,
 }
 
 impl<'a> TritIterator<'a> {
+    /// Quantize the bytes of `bytes`, one trit per byte.
     pub fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes: bytes.iter() }
+        Self {
+            bytes: bytes.iter(),
+        }
     }
 }
 
@@ -34,21 +48,27 @@ impl<'a> Iterator for TritIterator<'a> {
     }
 }
 
-/// Convert an iterator of `Ternary` back into bytes (for serialization).
+/// Convert trits into bytes: `Negative` is 0, `Neutral` 128, `Positive` 255.
+///
+/// [`TritIterator`] reads these bytes back to the same trits.
 pub fn trits_to_bytes<I>(trits: I) -> Vec<u8>
 where
     I: IntoIterator<Item = Ternary>,
 {
-    trits.into_iter().map(|t| match t {
-        Ternary::Negative => 0u8,
-        Ternary::Neutral => 128u8,
-        Ternary::Positive => 255u8,
-    }).collect()
+    trits
+        .into_iter()
+        .map(|t| match t {
+            Ternary::Negative => 0u8,
+            Ternary::Neutral => 128u8,
+            Ternary::Positive => 255u8,
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
 
     #[test]
     fn byte_mapping() {

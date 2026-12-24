@@ -8,6 +8,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
+# Not yet on crates.io? Use the git form:
 ternary-types = { git = "https://github.com/SuperInstance/ternary-types" }
 ```
 
@@ -25,14 +26,13 @@ assert_eq!(Ternary::try_from(0_i8).unwrap(), Ternary::Neutral);
 
 | Document | Description |
 |----------|-------------|
-| `docs/FROM_BINARY.md` | Understanding ternary concepts as a binary programmer |
-| `docs/MIGRATION.md` | Version migration guide |
-| `docs/FUTURE-INTEGRATION.md` | Planned features and roadmap |
+| `README.md` | Types, arithmetic tables, serialization format |
+| `docs/TUTORIAL.md` | Ternary for the Rest of Us |
 
 ## 🔗 Integration
 
-This crate is part of the [SuperInstance ternary fleet](https://github.com/SuperInstance). It uses the canonical `Ternary` type from `ternary-types` for cross-crate compatibility.
+This crate is part of the [SuperInstance ternary fleet](https://github.com/SuperInstance). It defines the canonical `Ternary` type, for cross-crate compatibility.
 
 ## 📄 License
 
-MIT
+MIT OR Apache-2.0

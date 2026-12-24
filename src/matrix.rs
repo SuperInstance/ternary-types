@@ -1,14 +1,25 @@
 //! A 2D matrix of trits with basic operations.
 
-extern crate alloc;
-use alloc::vec::Vec;
 use alloc::vec;
+use alloc::vec::Vec;
 
 use crate::Ternary;
-use crate::Ternary::{Negative, Neutral, Positive};
+use crate::Ternary::Neutral;
 use crate::TritVector;
 
 /// A 2D matrix of trits stored in row-major order.
+///
+/// Products are computed **mod 3**.
+///
+/// ```
+/// use ternary_types::trits::{N, P, Z};
+/// use ternary_types::{TernaryMatrix, TritVector};
+///
+/// let m = TernaryMatrix::from_slice(2, 2, &[P, N, Z, P]);
+/// let v = TritVector::new(&[P, P]);
+/// assert_eq!(m.matvec(&v).as_slice(), &[Z, P]);
+/// assert_eq!(m.transpose().as_slice(), &[P, Z, N, P]);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TernaryMatrix {
     rows: usize,
@@ -17,18 +28,36 @@ pub struct TernaryMatrix {
 }
 
 impl TernaryMatrix {
+    /// `rows * cols`, panicking on overflow.
+    fn cells(rows: usize, cols: usize) -> usize {
+        rows.checked_mul(cols)
+            .expect("matrix dimensions overflow usize")
+    }
+
     /// Create a new matrix filled with `Neutral`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `rows * cols` overflows `usize` or cannot be allocated.
     pub fn new(rows: usize, cols: usize) -> Self {
         Self {
             rows,
             cols,
-            data: vec![Neutral; rows * cols],
+            data: vec![Neutral; Self::cells(rows, cols)],
         }
     }
 
     /// Create a matrix from a flat slice (row-major).
+    ///
+    /// # Panics
+    ///
+    /// Panics if `data.len() != rows * cols`, or if that product overflows.
     pub fn from_slice(rows: usize, cols: usize, data: &[Ternary]) -> Self {
-        assert_eq!(data.len(), rows * cols, "data length must match rows * cols");
+        assert_eq!(
+            data.len(),
+            Self::cells(rows, cols),
+            "data length must match rows * cols"
+        );
         Self {
             rows,
             cols,
@@ -54,11 +83,14 @@ impl TernaryMatrix {
         self.data.get(r * self.cols + c).copied()
     }
 
-    /// Set the trit at position `(r, c)`.
-    pub fn set(&mut self, r: usize, c: usize, t: Ternary) {
-        if r < self.rows && c < self.cols {
+    /// Set the trit at position `(r, c)`. Returns `false`, changing nothing,
+    /// if the position is out of bounds.
+    pub fn set(&mut self, r: usize, c: usize, t: Ternary) -> bool {
+        let inside = r < self.rows && c < self.cols;
+        if inside {
             self.data[r * self.cols + c] = t;
         }
+        inside
     }
 
     /// Get a row as a `TritVector`.
@@ -85,6 +117,10 @@ impl TernaryMatrix {
     /// Matrix-matrix multiplication (mod 3).
     ///
     /// `C[i][j] = dot(A.row(i), B.col(j))`
+    ///
+    /// # Panics
+    ///
+    /// Panics if `self.cols() != other.rows()`.
     pub fn matmul(&self, other: &TernaryMatrix) -> Self {
         assert_eq!(self.cols, other.rows, "incompatible matrix dimensions");
         let mut result = TernaryMatrix::new(self.rows, other.cols);
@@ -98,7 +134,11 @@ impl TernaryMatrix {
         result
     }
 
-    /// Matrix-vector multiplication.
+    /// Matrix-vector multiplication (mod 3).
+    ///
+    /// # Panics
+    ///
+    /// Panics if `self.cols() != vec.len()`.
     pub fn matvec(&self, vec: &TritVector) -> TritVector {
         assert_eq!(self.cols, vec.len(), "incompatible dimensions");
         let mut result = Vec::with_capacity(self.rows);
@@ -120,7 +160,7 @@ impl TernaryMatrix {
         result
     }
 
-    /// The raw underlying data slice.
+    /// The underlying trits in row-major order.
     pub fn as_slice(&self) -> &[Ternary] {
         &self.data
     }
