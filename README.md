@@ -158,7 +158,7 @@ Minimum supported Rust version: see `rust-version` in `Cargo.toml`.
 
 ## Architecture Notes
 
-`ternary-types` defines the fundamental value domain of γ + η = C: `{−1, 0, +1} = {η, neutral, γ}`. Every other ternary crate depends on this definition. The crate stays deliberately small — the trit, its arithmetic, and the containers every consumer needs — because algorithms belong in separate crates. This separation ensures that the type definition is stable and universal. See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/main/ARCHITECTURE.md).
+`ternary-types` defines the fundamental value domain of γ + η = C: `{−1, 0, +1} = {η, neutral, γ}`. Every other ternary crate depends on this definition. The crate stays deliberately small — the trit, its arithmetic, and the containers every consumer needs — because algorithms belong in separate crates. This separation ensures that the type definition is stable and universal. See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/master/ARCHITECTURE.md).
 
 ## References
 
