@@ -33,6 +33,7 @@ mod convert;
 mod iter;
 mod matrix;
 mod packed;
+mod planes;
 mod ternary;
 mod trit_vector;
 

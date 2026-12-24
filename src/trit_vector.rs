@@ -107,11 +107,7 @@ impl TritVector {
     /// Panics if the lengths differ.
     pub fn dot(&self, other: &TritVector) -> Ternary {
         self.check_len(other);
-        let mut sum = Neutral;
-        for (a, b) in self.data.iter().zip(other.data.iter()) {
-            sum = sum + (*a * *b);
-        }
-        sum
+        crate::planes::dot(&self.data, &other.data)
     }
 
     /// Element-wise addition.
