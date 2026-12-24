@@ -35,4 +35,4 @@ This crate is part of the [SuperInstance ternary fleet](https://github.com/Super
 
 ## 📄 License
 
-MIT OR Apache-2.0
+MIT
