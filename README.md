@@ -2,6 +2,30 @@
 
 A **ternary type** is a lightweight Rust enum representing the three balanced-ternary states: `Negative (−1)`, `Neutral (0)`, and `Positive (+1)`. This crate provides the foundational type used across the SuperInstance ecosystem, with mod-3 arithmetic, small vector and matrix types, conversion traits, and optional `serde` serialization. It needs no dependencies by default and contains no `unsafe` code.
 
+## Install
+
+```sh
+cargo add ternary-types
+```
+
+or in Cargo.toml:
+
+```toml
+[dependencies]
+ternary-types = "0.3.2"
+```
+
+Latest release: **0.3.2** — [docs.rs](https://docs.rs/ternary-types) · [source](https://github.com/SuperInstance/ternary-types) · [CHANGELOG](CHANGELOG.md)
+
+## Version history
+
+| Version | Released | What changed |
+|---|---|---|
+| 0.3.2 | 2026-12-25 | Released 2026-12-25. |
+| 0.3.1 | 2026-12-25 | Matrix and matrix-vector multiplication now work on bit planes, sixty-four trits at a time. The results are the same; the arithmetic per mul |
+| 0.3.0 | 2026-12-24 | Released 2026-12-24. |
+
+
 ```toml
 [dependencies]
 ternary-types = "0.3"
