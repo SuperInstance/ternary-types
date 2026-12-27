@@ -151,7 +151,9 @@ impl TernaryMatrix {
         let mut result = TernaryMatrix::new(self.cols, self.rows);
         for r in 0..self.rows {
             for c in 0..self.cols {
-                result.set(c, r, self.get(r, c).unwrap());
+                if let Some(t) = self.get(r, c) {
+                    result.set(c, r, t);
+                }
             }
         }
         result

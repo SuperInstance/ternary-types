@@ -12,17 +12,18 @@ or in Cargo.toml:
 
 ```toml
 [dependencies]
-ternary-types = "0.3.2"
+ternary-types = "0.3.3"
 ```
 
-Latest release: **0.3.2** — [docs.rs](https://docs.rs/ternary-types) · [source](https://github.com/SuperInstance/ternary-types) · [CHANGELOG](CHANGELOG.md)
+Latest release: **0.3.3** — [docs.rs](https://docs.rs/ternary-types) · [source](https://github.com/SuperInstance/ternary-types) · [CHANGELOG](CHANGELOG.md)
 
 ## Version history
 
 | Version | Released | What changed |
 |---|---|---|
-| 0.3.2 | 2026-12-25 | Released 2026-12-25. |
-| 0.3.1 | 2026-12-25 | Matrix and matrix-vector multiplication now work on bit planes, sixty-four trits at a time. The results are the same; the arithmetic per mul |
+| 0.3.3 | 2026-12-27 | Textbook documentation pass: limitations, measured worked example, corrected complexity. No API change. |
+| 0.3.2 | 2026-12-25 | Documentation: install instructions and version history. |
+| 0.3.1 | 2026-12-25 | Matrix and matrix-vector multiplication work on bit planes, sixty-four trits at a time; results unchanged. |
 | 0.3.0 | 2026-12-24 | Released 2026-12-24. |
 
 
@@ -118,7 +119,16 @@ Operations on two vectors need equal lengths and matrix products need compatible
 
 ### Complexity
 
-Scalar operations are O(1). `Copy` makes passing trivially cheap (1 byte). Vector operations are O(n); matrix multiplication is the plain O(n³) method.
+Scalar operations are O(1); `Ternary` is `Copy` and one byte. Vector
+operations are O(n). Matrix and matrix-vector products are computed on
+two bit planes (one `u64` of `+1`s, one of `-1`s), sixty-four trits at
+a time, with a Four-Russians table for larger products
+(Boothby & Bradshaw 2009); the arithmetic count is still O(mnp) for an
+m×n by n×p product, with a much smaller constant than the scalar loop.
+Storage is one byte per trit unpacked, 2 bits per trit in
+`PackedTrits` — against an information-theoretic floor of
+log2(3) ≈ 1.585 bits, so packing wastes about 26% over optimal
+base-3 packing in exchange for O(1) random access.
 
 ## Quick Start
 
@@ -180,15 +190,63 @@ A longer walk from a real problem to the "a-ha" moment is in [docs/TUTORIAL.md](
 
 Minimum supported Rust version: see `rust-version` in `Cargo.toml`.
 
+## Worked example (measured)
+
+`cargo run --example worked_example` prints:
+
+```text
+P+P=-1 P*N=-1
+v=[Positive, Negative, Neutral, Positive] dot(v,v)=0 hamming=3
+matvec=[Positive, Neutral]
+packed 32 trits into 0x2492492492492492; roundtrip ok=true
+try_from(5) is_err=true
+```
+
+Two things to notice. `dot(v, v) = 0`, not 3: the products are
+`1 + 1 + 0 + 1 = 3`, and `3 mod 3 = 0` — Z3 dot products are not
+norms and say nothing about magnitude. And the packed word
+`0x2492...` is the repeating 2-bit pattern of `[N, Z, P]`; 32 trits
+is the most one `u64` holds at 2 bits each.
+
+## Limitations
+
+- **Arithmetic is mod 3, always.** `+`, `-`, `*` and `dot` wrap in Z3.
+  If you want ordinary integer sums or counts, convert with
+  `to_i32()` first and add in `i32`.
+- **Shape errors panic.** Vector operations require equal lengths and
+  matrix products compatible shapes; both panic rather than return a
+  `Result`. `get`/`set` are the checked exceptions (`Option`/`bool`).
+- **`PackedTrits` caps at 32 trits** and `pack` returns `None` above
+  that; longer sequences need chunking by the caller.
+- **Serde covers `Ternary` only** — not `TritVector`,
+  `TernaryMatrix`, or `PackedTrits`.
+- **Lossy conversions are silent.** `f64_slice_to_trits` /
+  `i8_slice_to_trits` map anything unclassifiable to `Neutral`;
+  `Ternary::from_i8`-style panicking conversion exists alongside the
+  checked `TryFrom`. Choose deliberately.
+- `no_std` builds still need `alloc` (vectors and matrices heap-allocate).
+
 ## Architecture Notes
 
-`ternary-types` defines the fundamental value domain of γ + η = C: `{−1, 0, +1} = {η, neutral, γ}`. Every other ternary crate depends on this definition. The crate stays deliberately small — the trit, its arithmetic, and the containers every consumer needs — because algorithms belong in separate crates. This separation ensures that the type definition is stable and universal. See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/master/ARCHITECTURE.md).
+`ternary-types` is the shared definition of `{-1, 0, +1}` for the
+SuperInstance ternary family: the trit, its Z3 arithmetic, and the
+containers every consumer needs, with algorithms in separate crates
+([`ternary-lattice`](https://crates.io/crates/ternary-lattice) for
+readable Z3 linear algebra,
+[`ternary-hash`](https://crates.io/crates/ternary-hash) for hashing
+and sketches, [`ternary-matrix`](https://crates.io/crates/ternary-matrix)
+and [`ternary-tensor`](https://crates.io/crates/ternary-tensor) for
+larger arrays). Keeping the type in one dependency-free crate is what
+lets those crates exchange values without conversion boilerplate.
 
 ## References
 
 1. Knuth, D. E. (1981). *TAOCP Vol. 2*, Section 4.1. — Balanced ternary number system.
 2. Rust Reference. "Enumerations." — The `enum` construct and derive macros.
-3. Serde. (2024). *Serde JSON*. — Serialization framework for Rust.
+3. Boothby, E., Bradshaw, R. (2009). "Bitslicing and the Method of
+   Four Russians Over Larger Finite Fields." arXiv:0901.1413. — The
+   bit-plane matrix product.
+4. Serde. *Serde JSON*. — Serialization framework for Rust.
 
 ## License
 

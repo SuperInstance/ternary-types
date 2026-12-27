@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.3] - 2026-12-27
+
+### Documentation
+
+- Textbook pass: limitations section, measured worked example
+  (`examples/worked_example.rs`), corrected complexity (bit-plane
+  products, packing overhead vs log2(3)), fixed truncated version
+  history, cross-links to sibling crates. `transpose` no longer uses
+  `unwrap` internally. No API or behaviour changes.
+
 ## [0.3.2] - 2026-12-25
 
 ### Documentation
